@@ -62,6 +62,9 @@ try {
  */
 async function loadPlaces() {
   await sql`create table if not exists public.mkt_data_files (name text primary key, hash text not null, loaded_at timestamptz not null default now())`;
+  await sql`alter table public.mkt_data_files enable row level security`;
+  await sql`revoke all on table public.mkt_data_files from public`;
+  await sql`do $$ begin if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on table public.mkt_data_files from anon, authenticated'; end if; end $$`;
   const changed = async (name, raw) => {
     const hash = createHash('sha256').update(raw).digest('hex').slice(0, 16);
     const [done] = await sql`select hash from public.mkt_data_files where name = ${name}`;
