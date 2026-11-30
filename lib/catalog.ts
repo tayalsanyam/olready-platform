@@ -121,7 +121,8 @@ export function tierForBudget(tiers: BudgetTier[], budget: number | null | undef
  * Validates raw form values against a category's fields and returns clean attributes.
  * Unknown keys are dropped; required fields must be present.
  */
-export function validateAttributes(fields: CategoryField[], raw: Record<string, unknown>) {
+/** `partial`: required fields may be blank (a prospect's draft, filled in before it is submitted). */
+export function validateAttributes(fields: CategoryField[], raw: Record<string, unknown>, partial = false) {
   const out: Record<string, unknown> = {};
   const errors: string[] = [];
   for (const f of fields) {
@@ -132,7 +133,7 @@ export function validateAttributes(fields: CategoryField[], raw: Record<string, 
         out[f.key] = false;
         continue;
       }
-      if (f.required) errors.push(`${f.label} is required`);
+      if (f.required && !partial) errors.push(`${f.label} is required`);
       continue;
     }
     switch (f.type) {

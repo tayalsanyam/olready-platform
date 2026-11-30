@@ -57,6 +57,8 @@ export async function removeDemoData(sql: Sql, actor: string | null) {
     await purge(tx, 'mkt.real_weddings', await idsOf(tx<{ id: string }[]>`select id::text as id from mkt.real_weddings where slug like '%-demo'`));
     await purge(tx, 'mkt.leads', await idsOf(tx<{ id: string }[]>`select id::text as id from mkt.leads where email like '%@demo.in'`));
     await purge(tx, 'mkt.vendors', await idsOf(tx<{ id: string }[]>`select id::text as id from mkt.vendors where slug like '%-demo'`));
+    // Spend typed in by demo staff is demo spend.
+    await tx`delete from mkt.campaign_spend where updated_by in (select id from mkt.profiles where email like '%@demo.in' or email like '%@demo.olready.in')`;
     await purge(
       tx,
       'mkt.profiles',

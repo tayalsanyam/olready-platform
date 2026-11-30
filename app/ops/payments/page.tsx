@@ -4,7 +4,10 @@ import { requireRole } from '@/lib/auth';
 import { formatInr } from '@/lib/catalog';
 import { gatewayStates } from '@/lib/payments';
 import { opsActivateSub, opsMarkPaid, opsSavePack, opsToggleGateway } from '@/lib/actions/ops';
-import { Badge, Card, Notice, PageTitle } from '@/components/ui';
+import { Badge, Card, Notice, PageTitle, sp } from '@/components/ui';
+import { commissionDue, commissionTotals } from '@/lib/commission';
+import { creditsOwed } from '@/lib/matching';
+import { payMarkReceived, paySettleOwed, payWaive } from '@/lib/actions/desks';
 import { fmtDate, fmtDateTime, fmtDay, fmtLongDate } from '@/lib/dates';
 
 export const metadata = { title: 'Payments' };
@@ -12,8 +15,27 @@ type P = { searchParams: Promise<Record<string, string | string[]>> };
 
 export default async function OpsPayments({ searchParams }: P) {
   const q = await searchParams;
-  const me = await requireRole(['ops', 'admin']);
+  const me = await requireRole(['ops', 'admin', 'accounts']);
   const admin = me.role === 'admin';
+  const tab = (['plans', 'commission', 'waiting', 'owed'] as const).find((t) => t === sp(q.tab)) ?? 'plans';
+  const totals = await commissionTotals(sql);
+  const [owedCount] = await sql<{ n: number }[]>`select count(*)::int as n from mkt.unlocks where credit_owed and not refunded`;
+  const tabs = (
+    <nav aria-label="Payments" className="mb-4 flex flex-wrap gap-x-1 border-b border-[var(--color-line)]">
+      {([
+        ['plans', 'Plans and transfers', null],
+        ['commission', 'Commission due', totals.due_n],
+        ['waiting', 'Waiting for receipts', null],
+        ['owed', 'Matches to settle', owedCount.n],
+      ] as const).map(([t, label, n]) => (
+        <Link key={t} href={`/ops/payments${t === 'plans' ? '' : `?tab=${t}`}`} aria-current={tab === t ? 'page' : undefined}
+          className={`-mb-px px-3 py-2 text-sm ${tab === t ? 'border-b-2 border-[var(--color-pink)] font-semibold' : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'}`}>
+          {label} {n ? <span className="text-[var(--color-muted)]">{n}</span> : null}
+        </Link>
+      ))}
+    </nav>
+  );
+  if (tab !== 'plans') return <Commission />;
   const [gateways, subs, transfers, packs, recent] = await Promise.all([
     gatewayStates(sql),
     sql<{ id: string; vendor: string; pack: string; amount_inr: number; created_at: Date }[]>`
@@ -37,6 +59,7 @@ export default async function OpsPayments({ searchParams }: P) {
     <>
       <PageTitle title="Payments" sub="Plans activate once the signed contract is uploaded; the tax invoice is issued on payment. Top-ups credit on payment." />
       <Notice error={q.error} ok={q.ok} />
+      {tabs}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold">Plans waiting for the signed contract</h2>
@@ -152,4 +175,85 @@ export default async function OpsPayments({ searchParams }: P) {
       ) : null}
     </>
   );
+
+  async function Commission() {
+    const rows = tab === 'owed' ? [] : await commissionDue(sql, { waiting: tab === 'waiting' });
+    const owed = tab === 'owed' ? await creditsOwed(sql) : [];
+    const back = `/ops/payments?tab=${tab}`;
+    return (
+      <>
+        <PageTitle title="Payments" sub="Commission from Olready Assured vendors falls due when they share the receipt for a stage. Rates and stages are set per desk and per vendor." />
+        <Notice error={q.error} ok={q.ok} />
+        {tabs}
+        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+          <Card className="p-4"><p className="text-sm text-[var(--color-muted)]">Commission due</p><p className="text-xl font-semibold">{formatInr(totals.due)}</p><p className="hint">{totals.due_n} stages</p></Card>
+          <Card className="p-4"><p className="text-sm text-[var(--color-muted)]">Overdue</p><p className="text-xl font-semibold text-[var(--color-bad)]">{formatInr(totals.overdue)}</p><p className="hint">{totals.overdue_n} stages</p></Card>
+          <Card className="p-4"><p className="text-sm text-[var(--color-muted)]">Received this month</p><p className="text-xl font-semibold">{formatInr(totals.received_month)}</p></Card>
+        </div>
+        {tab === 'owed' ? (
+          <Card className="overflow-x-auto p-0" tabIndex={0} role="region" aria-label="Matches to settle, scrolls sideways">
+            {owed.length ? (
+              <table className="data stack">
+                <thead><tr><th>Vendor</th><th>Bride</th><th>Trade</th><th>Credits owed</th><th>Matched</th><th /></tr></thead>
+                <tbody>
+                  {owed.map((o) => (
+                    <tr key={o.id}>
+                      <td><Link href={`/ops/vendors/${o.vendor_id}`} className="font-semibold underline-offset-4 hover:underline">{o.vendor}</Link></td>
+                      <td>{o.bride}</td><td>{o.category}</td><td>{o.cost}</td><td>{fmtDate(o.created_at)}</td>
+                      <td><form action={paySettleOwed}><input type="hidden" name="unlock_id" value={o.id} /><button className="btn btn-ghost btn-sm">Mark settled</button></form></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="hint p-4">Nothing to settle. These are matches where the vendor had no credits left when the bride said yes.</p>}
+          </Card>
+        ) : (
+          <Card className="overflow-x-auto p-0" tabIndex={0} role="region" aria-label="Commission, scrolls sideways">
+            {rows.length ? (
+              <table className="data stack">
+                <thead><tr><th>Vendor</th><th>Desk</th><th>Bride and stage</th><th>Receipt</th><th>Commission</th><th>{tab === 'waiting' ? 'Status' : 'Due'}</th><th>Accounts contact</th><th /></tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td><Link href={`/ops/vendors/${r.vendor_id}#bookings`} className="font-semibold underline-offset-4 hover:underline">{r.vendor}</Link></td>
+                      <td>{r.desk}</td>
+                      <td>{r.bride_name}, {r.stage_label}</td>
+                      <td>{r.receipt_inr ? `${formatInr(r.receipt_inr)} on ${fmtDate(r.receipt_on)}` : <span className="text-[var(--color-muted)]">Not shared</span>}</td>
+                      <td className="font-semibold">{formatInr(r.amount_inr)}</td>
+                      <td className={r.overdue ? 'font-semibold text-[var(--color-bad)]' : ''}>{tab === 'waiting' ? 'Waiting for receipt' : `${r.overdue ? 'Overdue since ' : ''}${fmtDate(r.due_on)}`}</td>
+                      <td>{r.accounts_contact ?? <span className="text-[var(--color-muted)]">No contact saved</span>}</td>
+                      <td>
+                        {tab === 'commission' ? (
+                          <details>
+                            <summary className="cursor-pointer text-sm underline">Mark received</summary>
+                            <form action={payMarkReceived} className="mt-2 flex flex-wrap gap-2">
+                              <input type="hidden" name="item_id" value={r.id} />
+                              <input type="hidden" name="_back" value={back} />
+                              <input name="amount_inr" className="input w-28 py-1" defaultValue={r.amount_inr} inputMode="numeric" aria-label="Amount received" />
+                              <input name="ref" className="input w-36 py-1" placeholder="UTR or reference" aria-label="Reference" />
+                              <button className="btn btn-sm">Save</button>
+                            </form>
+                            {me.role === 'admin' || me.role === 'accounts' ? (
+                              <form action={payWaive} className="mt-2 flex flex-wrap gap-2">
+                                <input type="hidden" name="item_id" value={r.id} />
+                                <input type="hidden" name="_back" value={back} />
+                                <input name="reason" className="input w-40 py-1" placeholder="Why waive it" aria-label="Reason" />
+                                <button className="btn btn-ghost btn-sm">Waive</button>
+                              </form>
+                            ) : null}
+                          </details>
+                        ) : (
+                          <Link href={`/ops/vendors/${r.vendor_id}#bookings`} className="text-sm underline">Add receipt</Link>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="hint p-4">{tab === 'waiting' ? 'No stages waiting for a receipt.' : 'No commission due.'}</p>}
+          </Card>
+        )}
+      </>
+    );
+  }
 }

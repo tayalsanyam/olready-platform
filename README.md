@@ -206,3 +206,17 @@ Full notes in `docs/operations.md`.
 - **Classes** (`lib/classes.ts`, `/classes`, `/vendor/classes`, Ops > Classes): makeup and mehendi artists list self-makeup or mehendi classes; visitors ask for a seat with a name and number; the artist confirms and takes the fee. Seat requests also reach Leads > Numbers to call.
 - **Hindi and Punjabi** (`lib/i18n.ts`, `components/Translate.tsx`): the menu, home, request form, what happens next, listings, vendor pages, classes and the bride's space. Choice on the home page and in the footer. Needs a native speaker's read before ads.
 - **Store apps:** the site installs from the browser today; `/.well-known/assetlinks.json` is ready for a Play Store app built with PWABuilder. Steps in `docs/operations.md`.
+
+## Departments: trade desks, lead desk, matching, payments, marketing (November 2026)
+
+Full notes in `docs/operations.md` under Departments. Migration `20261103004000_mkt_desks.sql`; defaults in `supabase/seed/desks.sql` (loaded on every migrate, never overwrites an admin's edit).
+
+- **Roles:** `sales` (works the trade desks they are on), `accounts` (Payments and orders), `marketing` (Marketing, promotions, discount codes, email, content). Ops and admin see everything. Give roles in Ops > Staff.
+- **Trade desks** (`lib/desks.ts`, `/ops/desks/[slug]`): one per category, with a head and any number of sales people. Vendors tab is a list by stage (prospect, contacted, onboarding, live, plan, renewal, lapsed, paused) filtered to "mine" for a sales person; Leads tab follows the desk's own stages; Report counts calls, prospects, sign-ups, profiles live, sales, renewals and losses per person against the desk's monthly targets. Everything is counted from what happened.
+- **Vendor record** (`app/ops/vendors/[id]/Crm.tsx`): owner and stage, calls and visits with a next follow-up, coordination contacts (staff only, never shown to brides), the commission contract, and bookings with their commission stages.
+- **Olready Assured** (`lib/commission.ts`): a commission contract makes a vendor Assured. Rate and stages ("Advance 40% within 7 days of the receipt" and so on) default from the desk and can be changed per vendor. A booking copies the rate and stages, so later contract changes do not touch weddings already booked. A stage falls due when the vendor's receipt is entered; Payments marks it received or waived.
+- **Lead desk:** verifiers ask each trade's own questions on the call (`app/ops/leads/[id]`); answers travel with each need to its desk. A need not acted on within the desk's hours shows as overdue.
+- **Offline matching** (`lib/matching.ts`, `/ops/matching`): needs from RM brides, needs nobody opened in two days, needs in towns with fewer than three paying vendors, or any need sent by hand. The team calls vendors (on Olready or not), records free/not free and quotes, and sends a shortlist to her account, email and WhatsApp. Her yes gives that vendor her details: Assured vendors use no credits; others pay the trade's lead credits, and if they have none the debt shows in Payments > Credits owed.
+- **Payments** (`/ops/payments`): plans to activate, commission due (overdue first), commission waiting for receipts, credits owed from matches.
+- **Marketing** (`/ops/marketing`): requests, verified brides and bookings by source and campaign per month, with spend typed in and cost per verified bride.
+- **My day:** every staff member's Ops home lists their follow-ups and leads to move; admins also see every desk's numbers in one table.

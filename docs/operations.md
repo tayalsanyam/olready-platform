@@ -3,7 +3,8 @@
 ## Before real brides arrive
 
 1. **Remove the demo data.** Ops > Data shows a card while any demo vendor, person or request is on the site. Type REMOVE DEMO and press the button (admins only). Guides, categories, towns and settings stay; the test payment gateway is switched off.
-2. **Set the site address.** `NEXT_PUBLIC_SITE_URL` in Vercel must be the address people actually open. Emails, sign-in codes and the sitemap use it. Put the same address in Supabase > Authentication > URL configuration (Site URL, and `<address>/auth/confirm` as a redirect URL).
+2. **Run the migration and set up the desks.** `npm run db:migrate` adds the departments (migration 4000 and `supabase/seed/desks.sql`). Then give sales people the Sales role in Ops > Staff, put them on their desks in Ops > Desks and commission (desk settings), and check each desk's call questions, lead stages, commission rate and stages.
+3. **Set the site address.** `NEXT_PUBLIC_SITE_URL` in Vercel must be the address people actually open. Emails, sign-in codes and the sitemap use it. Put the same address in Supabase > Authentication > URL configuration (Site URL, and `<address>/auth/confirm` as a redirect URL).
 
 ## Backups
 
@@ -58,6 +59,20 @@ A visitor picks English, हिन्दी or ਪੰਜਾਬੀ on the home pa
 ## Classes
 
 Makeup and mehendi artists with a live profile list classes under **Classes** in their dashboard (`/vendor/classes`): name, date, length, seats, fee, in person or online. Classes appear at `/classes`, on the artist's profile and in the sitemap at once. A visitor asks for a seat with a name and mobile number, no account. The artist is emailed (first name only), sees the name and number in her dashboard, calls, confirms the seat and takes the fee herself; Olready does not collect class fees. The same number lands in Ops > Leads > Numbers to call marked "Class seat". Ops > Classes hides a class that should not be on the site. To let another category teach, add its slug to `TEACHING` in `lib/classes.ts`.
+
+## Departments
+
+**Who sees what.** Sales people see only the trade desks they are on (or head), and only those desks' vendor records. Accounts sees Payments and orders. Marketing sees Marketing, Promotions, Discount codes, Email and Content. Ops and admins see every desk; only admins change desk settings.
+
+**Desk settings** (Ops > Desks and commission > a desk): people and head, act-within hours, how many vendors may open each lead, the questions the lead desk asks on the verification call, the desk's lead stages (booked and lost are always there), the default commission rate and stages for new Assured contracts (shares must total 100%; days to pay count from the receipt), live checks, and monthly targets. Changes apply from now: needs keep a stage that still exists, and bookings keep the commission agreed when they were recorded.
+
+**Assured contracts.** On a vendor's record, open Commission contract, change anything, and save: the vendor is Olready Assured from then on. Record each booking with the bride and the booking value; the commission splits into the stages in whole rupees. When the vendor shares a receipt, enter its amount and date on that stage: the commission falls due that many days later. Payments marks it received with the UTR, or waives it with a reason. Ending the contract takes the Assured tag off; recorded bookings stay.
+
+**Offline matching.** Needs qualify on their own (RM bride, unopened for two days, fewer than three paying vendors in her towns) or are sent by a desk or the lead desk. Add vendors from the suggestions (free on her date and Assured first) or by name and number if they are not on Olready. Call them, set Available and the quote, tick Shortlist, and send. She answers in her account. A yes on an Olready vendor opens a conversation and gives them her details; Assured vendors use no credits, others pay the trade's lead credits or owe them (Payments > Credits owed; mark settled once collected). A yes on a vendor not on Olready is for the team to connect by phone.
+
+**Marketing spend.** Each month, enter spend per source and campaign (spelled exactly as the campaign shows in the table). Cost per verified bride is spend divided by verified requests from that campaign.
+
+**WhatsApp templates.** Two more need approval in Meta: `match_shortlist` (to the bride: name, trade, count, link) and `vendor_matched` (to the vendor: business, bride's first name, trade, link). Email works without them.
 
 ## Play Store and App Store
 

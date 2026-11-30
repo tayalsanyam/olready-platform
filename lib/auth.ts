@@ -5,7 +5,7 @@ import { createServerClient } from '@supabase/ssr';
 import { sql } from './db';
 import { LEGAL_VERSION } from './legal';
 
-export type Role = 'bride' | 'vendor' | 'ops' | 'rm' | 'content' | 'admin';
+export type Role = 'bride' | 'vendor' | 'ops' | 'rm' | 'content' | 'admin' | 'sales' | 'accounts' | 'marketing';
 export type Profile = {
   id: string;
   auth_user_id: string | null;
@@ -15,7 +15,7 @@ export type Profile = {
   role: Role;
 };
 
-export const STAFF_ROLES: Role[] = ['ops', 'rm', 'content', 'admin'];
+export const STAFF_ROLES: Role[] = ['ops', 'rm', 'content', 'admin', 'sales', 'accounts', 'marketing'];
 export const DEV_COOKIE = 'olr_dev_uid';
 
 export function devAuthEnabled() {

@@ -12,7 +12,7 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
 export default async function Promotions({ searchParams }: P) {
   const q = await searchParams;
-  const me = await requireRole(['ops', 'admin']);
+  const me = await requireRole(['ops', 'admin', 'marketing']);
   const [banners, boosts, cities, [spend]] = await Promise.all([
     bannerQueue(sql),
     allBoosts(sql),

@@ -824,6 +824,101 @@ await step('artist lists a self-makeup class; a visitor asks for a seat in Hindi
   if ((await hidden.text()).includes('Self-makeup for wedding guests')) throw new Error('hidden class still listed');
 });
 
+// ------------------------------------------------------------------ departments
+await step('a makeup sales person works her own desk: my day, a call logged, a prospect added', async () => {
+  await signInAs('Neha Arora (sales)');
+  await go('/ops');
+  await see('My follow-ups today');
+  await go('/ops/desks/bridal-makeup');
+  await see('Glow by Kirti');
+  await shot('desk-makeup');
+  const venues = await page.request.get(BASE + '/ops/desks/venues');
+  if ((await venues.text()).includes('Rosewood')) throw new Error('a makeup sales person saw the venues desk');
+  await page.getByLabel('Business name').fill('Kohl and Co');
+  await page.getByLabel('How you found them').fill('Instagram');
+  await submit(page.getByRole('button', { name: 'Add prospect' }));
+  await see('Prospect added');
+  await page.getByLabel('Outcome').fill('Interested, send plans');
+  await page.getByLabel('What was said').fill('Does 40 brides a season, wants the Gold plan details');
+  await submit(page.getByRole('button', { name: 'Log it' }));
+  await see('Logged');
+  await see('Does 40 brides a season');
+  if ((await page.locator('select[name="stage"]').inputValue()) !== 'contacted') throw new Error('first call did not move the prospect to contacted');
+  await shot('vendor-crm');
+});
+
+await step('the lead desk hands a venue need to offline matching; the bride says yes from her account', async () => {
+  await signInAs('Rohit (ops)');
+  await go('/ops/matching');
+  await page.getByRole('link', { name: 'Tanya Jain' }).first().click();
+  await page.waitForURL(/\/ops\/matching\/[0-9a-f-]+/);
+  await see('Mango Orchard Farm');
+  const row = page.locator('tr', { hasText: 'Mango Orchard Farm' });
+  await row.getByRole('checkbox').check();
+  await submit(row.getByRole('button', { name: 'Save' }));
+  await see('Saved');
+  await submit(page.getByRole('button', { name: /^Send 1 to Tanya/ }));
+  await see('Sent 1 vendor to her');
+  await shot('matching');
+  await signInAs('Tanya Jain');
+  await go('/me');
+  await see('Suggested by Olready');
+  await see('Mango Orchard Farm');
+  await submit(page.getByRole('button', { name: 'Yes, talk to them' }).first());
+  await see('They have your details');
+  await signInAs('Mango Orchard Farm owner');
+  await go('/vendor/threads');
+  await see('Tanya');
+});
+
+await step('accounts records commission received against a receipt', async () => {
+  await signInAs('Vikram (accounts)');
+  await go('/ops');
+  await page.waitForURL('**/ops/payments**');
+  await page.getByRole('link', { name: /Commission due/ }).click();
+  await see('Rosewood');
+  await see('Ishita Goyal');
+  const row = page.locator('tr', { hasText: 'Ishita Goyal' }).first();
+  await row.locator('summary', { hasText: 'Mark received' }).click();
+  await row.getByLabel('Reference').fill('UTR998877');
+  await submit(row.getByRole('button', { name: 'Save' }));
+  await see('Commission marked received');
+  const desks = await page.request.get(BASE + '/ops/desks/venues');
+  if ((await desks.text()).includes('Add a prospect')) throw new Error('accounts opened a sales desk');
+});
+
+await step('marketing sees sources with cost per verified bride', async () => {
+  await signInAs('Aditi (marketing)');
+  await go('/ops');
+  await page.waitForURL('**/ops/marketing**');
+  await see('Where brides came from');
+  await see('Winter brides');
+  await shot('marketing');
+});
+
+await step('admin changes a desk’s stages and commission split', async () => {
+  await signInAs('Asha (admin)');
+  await go('/ops/desks/bridal-makeup/settings');
+  if (new URL(page.url()).pathname === '/mfa') {
+    await page.waitForTimeout(31000 - (Date.now() % 30000));
+    await page.getByLabel('6-digit code').fill(totp(globalThis.adminKey));
+    await submit(page.getByRole('button', { name: 'Continue' }));
+    await page.waitForURL((u) => u.pathname.startsWith('/ops'));
+    await go('/ops/desks/bridal-makeup/settings');
+  }
+  await page.getByLabel('Lead stages after verification, in order').fill('Shared with artists\nTrial booked\nQuotes in\nAdvance paid');
+  await page.locator('input[name="cs_share_0"]').fill('50');
+  await page.locator('input[name="cs_share_1"]').fill('30');
+  await submit(page.getByRole('button', { name: 'Save desk' }));
+  await see('Desk saved');
+  await page.locator('input[name="cs_share_0"]').fill('60');
+  await submit(page.getByRole('button', { name: 'Save desk' }));
+  await see('must add up to 100%');
+  await go('/ops/desks/bridal-makeup?tab=leads');
+  await see('Advance paid');
+  await shot('desk-settings');
+});
+
 await step('admin edits price-list suggestions, exports price lists, then takes the demo data off the site', async () => {
   await signInAs('Asha (admin)');
   await go('/ops/catalog');
@@ -850,7 +945,7 @@ await step('admin edits price-list suggestions, exports price lists, then takes 
   await see('Type REMOVE DEMO to confirm');
   await page.getByLabel('Type REMOVE DEMO to confirm').fill('remove demo');
   await submit(page.getByRole('button', { name: 'Remove demo data' }));
-  await see('Removed 29 demo vendors');
+  await see('Removed 31 demo vendors');
   await go('/ops/data');
   if (await page.getByText('Demo data is on this site').count()) throw new Error('demo card still shown');
   await go('/ops/vendors?tab=all');

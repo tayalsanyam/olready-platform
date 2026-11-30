@@ -80,7 +80,7 @@ export async function cancelBannerAction(fd: FormData) {
 // ---------------------------------------------------------------- Ops
 export async function opsDecideBanner(fd: FormData) {
   await attempt(back(fd, '/ops/promotions'), async () => {
-    const p = await requireRole(['ops', 'admin']);
+    const p = await requireRole(['ops', 'admin', 'marketing']);
     const approve = str(fd, 'approve') === '1';
     const vendorId = await decideBanner(sql, str(fd, 'banner_id'), approve, str(fd, 'reason'), p.id);
     if (vendorId) {
@@ -113,7 +113,7 @@ export async function opsAdjustWallet(fd: FormData) {
 
 export async function opsTeamBanner(fd: FormData) {
   await attempt(back(fd, '/ops/promotions'), async () => {
-    const p = await requireRole(['ops', 'admin', 'content']);
+    const p = await requireRole(['ops', 'admin', 'content', 'marketing']);
     const f = fd.get('image');
     if (!(f instanceof File) || !f.size) throw new DomainError('image', 'Add an image');
     const placement = str(fd, 'placement') === 'city' ? 'city' : 'home';
@@ -151,7 +151,7 @@ export async function opsRefundAction(fd: FormData) {
 
 export async function opsCreateCoupon(fd: FormData) {
   await attempt('/ops/coupons', async () => {
-    const p = await requireRole(['admin']);
+    const p = await requireRole(['admin', 'marketing']);
     const { createCoupon } = await import('../coupons');
     await createCoupon(
       sql,
@@ -175,7 +175,7 @@ export async function opsCreateCoupon(fd: FormData) {
 
 export async function opsToggleCoupon(fd: FormData) {
   await attempt('/ops/coupons', async () => {
-    const p = await requireRole(['admin']);
+    const p = await requireRole(['admin', 'marketing']);
     const { setCouponActive } = await import('../coupons');
     await setCouponActive(sql, str(fd, 'id'), str(fd, 'active') === '1', p.id);
     return { ok: 'Saved' };

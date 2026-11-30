@@ -10,7 +10,7 @@ const fmt = (d: Date | null) => (d ? new Intl.DateTimeFormat('en-IN', { dateStyl
 
 export default async function Articles({ searchParams }: P) {
   const q = await searchParams;
-  await requireRole(['content', 'ops', 'admin']);
+  await requireRole(['content', 'ops', 'admin', 'marketing']);
   const rows = await allArticles(sql);
   return (
     <>

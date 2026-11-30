@@ -12,6 +12,8 @@ import { weddingFor } from '@/lib/weddings';
 import { activatePerkAction, closeNeedAction, saveWeddingAction } from '@/lib/actions/bride';
 import { needFunctions } from '@/lib/functions';
 import { Badge, Card, Empty, Field, Notice } from '@/components/ui';
+import { suggestedForBride } from '@/lib/matching';
+import { brideMatchAnswer } from '@/lib/actions/desks';
 import { Marigold, Ring } from '@/components/Art';
 import { todayIst } from '@/lib/availability';
 import { fmtDate, fmtDateTime, fmtDay, fmtLongDate, plural } from '@/lib/dates';
@@ -47,7 +49,7 @@ export default async function MyWedding({ searchParams }: P) {
   const p = await requireProfile('/me');
   if (p.role === 'vendor') redirect('/vendor');
   if (STAFF_ROLES.includes(p.role)) redirect('/ops');
-  const [wedding, cities, threads] = await Promise.all([weddingFor(sql, p.id), listCities(sql), threadsForBride(sql, p.id)]);
+  const [wedding, cities, threads, suggested] = await Promise.all([weddingFor(sql, p.id), listCities(sql), threadsForBride(sql, p.id), suggestedForBride(sql, p.id)]);
   const [town, area] = await Promise.all([getCity(sql, wedding?.city_id), getLocality(sql, wedding?.locality_id)]);
   const needs = await sql<NeedRow[]>`
     select ln.id as need_id, l.id as lead_id, l.status as lead_status, c.name as category_name, ln.status, ln.budget_inr,
@@ -211,6 +213,50 @@ export default async function MyWedding({ searchParams }: P) {
                     <button className="btn btn-sm btn-pink">Start now</button>
                   </form>
                 ) : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {suggested.length ? (
+        <Card id="suggested" className="mb-6 scroll-mt-24 border-[var(--color-pink)]">
+          <h2 className="text-xl font-semibold">Suggested by Olready</h2>
+          <p className="mt-1 text-sm text-[var(--color-muted)]">
+            We called these vendors for you. Each one is free on your date and quoted the price below. Say yes to the ones you want to talk to: only they get your number.
+          </p>
+          <ul className="mt-3 divide-y divide-[var(--color-line)]">
+            {suggested.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span>
+                  <span className="text-xs font-semibold text-[var(--color-muted)]">{s.category}</span>
+                  <span className="block font-semibold">
+                    {s.slug ? (
+                      <Link href={`/v/${s.slug}`} className="underline-offset-4 hover:underline">
+                        {s.vendor_name}
+                      </Link>
+                    ) : (
+                      s.vendor_name
+                    )}
+                  </span>
+                  <span className="text-sm">
+                    {s.quote_inr ? `Quoted ${formatInr(s.quote_inr)}` : 'Quote on the call'}
+                    {s.note ? `. ${s.note}` : ''}
+                  </span>
+                </span>
+                {s.bride_answer ? (
+                  <Badge tone={s.bride_answer === 'yes' ? 'ok' : 'plain'}>{s.bride_answer === 'yes' ? 'You said yes' : 'You said no'}</Badge>
+                ) : (
+                  <span className="flex gap-2">
+                    {(['yes', 'no'] as const).map((a) => (
+                      <form key={a} action={brideMatchAnswer}>
+                        <input type="hidden" name="candidate_id" value={s.id} />
+                        <input type="hidden" name="answer" value={a} />
+                        <button className={`btn btn-sm ${a === 'yes' ? '' : 'btn-ghost'}`}>{a === 'yes' ? 'Yes, talk to them' : 'No thanks'}</button>
+                      </form>
+                    ))}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

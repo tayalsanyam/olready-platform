@@ -7,7 +7,7 @@ import { saveCollection } from '../collections';
 import { storeImage } from '../storage';
 import { attempt, back, num, str } from './run';
 
-const CONTENT = ['content', 'ops', 'admin'] as const;
+const CONTENT = ['content', 'ops', 'admin', 'marketing'] as const;
 
 export async function opsSaveArticle(fd: FormData) {
   const id = str(fd, 'id') || null;

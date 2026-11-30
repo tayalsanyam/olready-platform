@@ -15,7 +15,7 @@ const fmt = (d: Date | null) => (d ? new Intl.DateTimeFormat('en-IN', { dateStyl
 export default async function OrderPage({ params, searchParams }: P) {
   const { id } = await params;
   const q = await searchParams;
-  const me = await requireRole(['ops', 'admin']);
+  const me = await requireRole(['ops', 'admin', 'accounts']);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const [o] = await sql<(Order & { buyer: string; buyer_email: string | null; vendor_name: string | null; vendor_slug: string | null })[]>`
     select o.*, pr.full_name as buyer, pr.email as buyer_email, v.business_name as vendor_name, v.slug as vendor_slug

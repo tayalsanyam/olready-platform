@@ -21,7 +21,7 @@ describe('removing the demo data', () => {
       select ${lead.id}, id, 5, ${demo.id} from mkt.categories where slug = 'bridal-makeup'`;
 
     const before = await demoCounts(sql);
-    expect(before.vendors).toBe(29);
+    expect(before.vendors).toBe(31); // 28 live, 1 unclaimed draft, 2 sales prospects
     expect(before.people).toBeGreaterThan(30);
     const gone = await removeDemoData(sql, null);
     expect(gone).toEqual(before);
@@ -35,6 +35,12 @@ describe('removing the demo data', () => {
     expect(left).toMatchObject({ vendors: 1, needs: 1, direct: null, test: false });
     expect(left.cats).toBeGreaterThan(10);
     expect(left.guides).toBeGreaterThan(0);
+    // Desks stay, just without the demo sales people; the demo spend goes.
+    const [d] = await sql<{ desks: number; members: number; heads: number; spend: number }[]>`
+      select (select count(*) from mkt.desks)::int as desks, (select count(*) from mkt.desk_members)::int as members,
+        (select count(*) from mkt.desks where head_profile_id is not null)::int as heads, (select count(*) from mkt.campaign_spend)::int as spend`;
+    expect(d).toMatchObject({ members: 0, heads: 0, spend: 0 });
+    expect(d.desks).toBe(left.cats);
     expect((await sql`select 1 from mkt.vendors where id = ${real.id}`).length).toBe(1);
     // Running it twice is harmless.
     expect((await removeDemoData(sql, null)).vendors).toBe(0);

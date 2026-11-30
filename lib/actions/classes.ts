@@ -45,7 +45,7 @@ export async function askForSeat(fd: FormData) {
 
 export async function opsSetClass(fd: FormData) {
   await attempt('/ops/classes', async () => {
-    await requireRole(['ops', 'admin', 'content']);
+    await requireRole(['ops', 'admin', 'content', 'marketing']);
     const status = str(fd, 'status') === 'live' ? 'live' : 'hidden';
     await setClassStatus(sql, str(fd, 'id'), status, {});
     return { ok: status === 'live' ? 'Class is back on the site' : 'Class hidden from the site' };

@@ -11,7 +11,7 @@ type P = { searchParams: Promise<Record<string, string | string[]>> };
 
 export default async function Content({ searchParams }: P) {
   const q = await searchParams;
-  await requireRole(['content', 'ops', 'admin']);
+  await requireRole(['content', 'ops', 'admin', 'marketing']);
   const queue = await moderationQueue(sql);
   const detailed = await Promise.all(queue.map((w) => realWeddingBySlug(sql, w.slug, { includeUnpublished: true })));
   return (

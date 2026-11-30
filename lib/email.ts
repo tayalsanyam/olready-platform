@@ -26,6 +26,8 @@ export type EmailTemplate =
   | 'request_received'
   | 'booking_recorded_vendor'
   | 'class_signup'
+  | 'match_shortlist'
+  | 'vendor_matched'
   | 'vendor_profile_live'
   | 'vendor_profile_back'
   | 'vendor_profile_paused'
@@ -172,6 +174,16 @@ export function render(template: EmailTemplate, p: Record<string, string>) {
       return {
         subject: `Booking recorded: ${p.bride}`,
         text: `Hi ${p.business},\n\nYour ${p.category} booking with ${p.bride} (${p.when}) is recorded. The dates are marked booked on your calendar, so check it is right: ${site()}/vendor/calendar\n\nOlready`,
+      };
+    case 'match_shortlist':
+      return {
+        subject: `${p.count} ${p.category} vendors free on your date`,
+        text: `Hi ${p.name},\n\nWe called ${p.category} vendors for your wedding and ${p.count} are free on your date. Each one's quote is in your Olready account under Suggested by Olready.\n\nSay yes to the ones you want to talk to, and they get your details: ${site()}/me\n\nOlready`,
+      };
+    case 'vendor_matched':
+      return {
+        subject: `${p.bride} chose you from the Olready shortlist`,
+        text: `Hi ${p.business},\n\n${p.bride} chose you from the shortlist we sent her for ${p.category}. Her details and your conversation are in your Olready inbox: ${site()}/vendor/threads\n\n${p.charge}\n\nOlready`,
       };
     case 'class_signup':
       return {

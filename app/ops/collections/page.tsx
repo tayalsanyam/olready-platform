@@ -12,7 +12,7 @@ type P = { searchParams: Promise<Record<string, string | string[]>> };
 
 export default async function Collections({ searchParams }: P) {
   const q = await searchParams;
-  await requireRole(['content', 'ops', 'admin']);
+  await requireRole(['content', 'ops', 'admin', 'marketing']);
   const id = sp(q.id);
   const editing = id && /^[0-9a-f-]{36}$/.test(id) ? await collectionById(sql, id) : null;
   const [list, cats, cities] = await Promise.all([allCollections(sql), listCategories(sql, { activeOnly: true }), citiesInUse(sql)]);

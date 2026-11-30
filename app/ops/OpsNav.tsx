@@ -40,7 +40,7 @@ export function OpsNav({ groups, who }: { groups: OpsGroup[]; who: string }) {
     ));
   return (
     <>
-      <nav aria-label="Ops" className="sticky top-20 hidden max-h-[calc(100vh-6rem)] self-start overflow-y-auto pr-1 lg:block">
+      <nav aria-label="Ops" className="sticky top-20 hidden max-h-[calc(100vh-6rem)] self-start overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-white p-3 lg:block">
         <p className="px-2 pb-3 text-xs text-[var(--color-muted)]">{who}</p>
         {list(false)}
       </nav>

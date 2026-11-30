@@ -290,10 +290,10 @@ async function uniqueSlug(db: Db, base: string) {
 export async function createVendor(
   db: Db,
   input: VendorInput,
-  opts: { ownerProfileId: string | null; actor: string | null; claimStatus?: Vendor['claim_status'] }
+  opts: { ownerProfileId: string | null; actor: string | null; claimStatus?: Vendor['claim_status']; partial?: boolean }
 ) {
   const fields = await fieldsFor(db, input.category_id);
-  const attributes = validateAttributes(fields, input.attributes);
+  const attributes = validateAttributes(fields, input.attributes, opts.partial);
   const [city] = await db<City[]>`select * from mkt.cities where id = ${input.city_id}`;
   if (!city) throw new DomainError('bad_city', 'Unknown city');
   const slug = await uniqueSlug(db, `${input.business_name} ${city.name}`);

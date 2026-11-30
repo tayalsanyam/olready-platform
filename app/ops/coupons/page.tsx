@@ -11,7 +11,7 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
 export default async function Coupons({ searchParams }: P) {
   const q = await searchParams;
-  const me = await requireRole(['ops', 'admin']);
+  const me = await requireRole(['ops', 'admin', 'marketing']);
   const [rows, packs] = await Promise.all([allCoupons(sql), sql<{ code: string; name: string }[]>`select code, name from mkt.packs where active order by sort`]);
   const targets = [...packs.map((p) => [p.code, p.name] as const), ['wallet', 'Ads wallet top-ups'] as const, ['rm_30d', 'Relationship manager'] as const];
   return (
@@ -50,7 +50,7 @@ export default async function Coupons({ searchParams }: P) {
                   </td>
                   <td>{fmtDate(c.ends_at, 'never')}</td>
                   <td>
-                    {me.role === 'admin' ? (
+                    {(me.role === 'admin' || me.role === 'marketing') ? (
                       <form action={opsToggleCoupon}>
                         <input type="hidden" name="id" value={c.id} />
                         <input type="hidden" name="active" value={c.active ? '0' : '1'} />
@@ -66,7 +66,7 @@ export default async function Coupons({ searchParams }: P) {
       ) : (
         <Empty art="coins" title="No codes yet" />
       )}
-      {me.role === 'admin' ? (
+      {(me.role === 'admin' || me.role === 'marketing') ? (
         <Card className="mt-6">
           <h2 className="font-semibold">New code</h2>
           <form action={opsCreateCoupon} className="mt-3 grid gap-3 sm:grid-cols-3">

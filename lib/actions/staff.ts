@@ -6,7 +6,7 @@ import { linkSalesStaff } from '../staffLink';
 import { readSalesStaff } from '../salesStaff';
 import { attempt, str } from './run';
 
-const STAFF_ROLES = ['ops', 'rm', 'content', 'admin'] as const;
+const STAFF_ROLES = ['ops', 'rm', 'content', 'admin', 'sales', 'accounts', 'marketing'] as const;
 
 export async function opsSyncSalesStaff() {
   await attempt('/ops/staff', async () => {

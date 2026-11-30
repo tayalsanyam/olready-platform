@@ -74,7 +74,7 @@ async function as(name) {
 const [invoice] = await db`select d.id, p.full_name as buyer from mkt.tax_documents d join mkt.orders o on o.id = d.order_id join mkt.profiles p on p.id = o.profile_id order by d.issued_at limit 1`;
 
 // ok = 200; login = sent to sign in; away = sent elsewhere (denied); no = 403/404
-const ROUTES = ['/me', '/me/assistant', '/me/budget', '/me/shortlist', '/vendor', '/vendor/packs', '/vendor/calendar', '/ops', '/ops/places', '/ops/leads', '/ops/data', '/ops/data/vendors', '/ops/assistant', '/ops/bride-ai', '/ops/whatsapp', '/ops/settings', '/ops/staff', '/ops/content', '/ops/rm', '/ops/export?set=vendors', ...(invoice ? [`/invoices/${invoice.id}`] : [])];
+const ROUTES = ['/me', '/me/assistant', '/me/budget', '/me/shortlist', '/vendor', '/vendor/packs', '/vendor/calendar', '/ops', '/ops/places', '/ops/leads', '/ops/data', '/ops/data/vendors', '/ops/assistant', '/ops/bride-ai', '/ops/whatsapp', '/ops/settings', '/ops/staff', '/ops/content', '/ops/rm', '/ops/desks', '/ops/desks/bridal-makeup', '/ops/desks/venues', '/ops/desks/bridal-makeup/settings', '/ops/matching', '/ops/payments', '/ops/marketing', '/ops/export?set=vendors', ...(invoice ? [`/invoices/${invoice.id}`] : [])];
 const EXPECT = {
   visitor: { default: 'login', '/ops/export?set=vendors': 'no', [`/invoices/${invoice?.id}`]: 'login' },
   // Simran has no wedding plan yet, so Budget sends her to set one up.
@@ -82,7 +82,11 @@ const EXPECT = {
   'Glow by Kirti owner': { '/me': 'away', '/me/assistant': 'ok', '/me/budget': 'away', '/me/shortlist': 'away', '/vendor': 'ok', '/vendor/packs': 'ok', '/vendor/calendar': 'ok', default: 'away', '/ops/export?set=vendors': 'no', [`/invoices/${invoice?.id}`]: invoice?.buyer === 'Glow by Kirti owner' ? 'ok' : 'no' },
   'Meera (content)': { '/ops': 'ok', '/ops/content': 'ok', '/me': 'away', '/me/assistant': 'ok', '/me/budget': 'away', '/me/shortlist': 'away', default: 'away', '/ops/export?set=vendors': 'no', [`/invoices/${invoice?.id}`]: 'no' },
   'Tanya (RM)': { '/ops': 'ok', '/ops/rm': 'ok', '/me': 'away', '/me/assistant': 'ok', '/me/budget': 'away', '/me/shortlist': 'away', default: 'away', '/ops/export?set=vendors': 'no', [`/invoices/${invoice?.id}`]: 'no' },
-  'Rohit (ops)': { default: 'ok', '/me': 'away', '/me/budget': 'away', '/me/shortlist': 'away', '/vendor': 'away', '/vendor/packs': 'away', '/vendor/calendar': 'away', '/ops/settings': 'away', '/ops/staff': 'away', '/ops/export?set=vendors': 'no' },
+  'Rohit (ops)': { default: 'ok', '/me': 'away', '/me/budget': 'away', '/me/shortlist': 'away', '/vendor': 'away', '/vendor/packs': 'away', '/vendor/calendar': 'away', '/ops/settings': 'away', '/ops/staff': 'away', '/ops/desks': 'away', '/ops/desks/bridal-makeup/settings': 'away', '/ops/export?set=vendors': 'no' },
+  // Desk staff: each sees only their own department.
+  'Neha Arora (sales)': { '/ops': 'ok', '/ops/desks/bridal-makeup': 'ok', '/ops/desks/venues': ['away', 'no'], '/me/assistant': 'ok', default: 'away', '/ops/export?set=vendors': 'no', [`/invoices/${invoice?.id}`]: 'no' },
+  'Vikram (accounts)': { '/ops/payments': 'ok', '/me/assistant': 'ok', default: 'away', '/ops/export?set=vendors': 'no', [`/invoices/${invoice?.id}`]: 'no' },
+  'Aditi (marketing)': { '/ops/marketing': 'ok', '/ops/content': 'ok', '/me/assistant': 'ok', default: 'away', '/ops/export?set=vendors': 'no', [`/invoices/${invoice?.id}`]: 'no' },
   'Asha (admin)': { default: 'ok', '/me': 'away', '/me/budget': 'away', '/me/shortlist': 'away', '/vendor': 'away', '/vendor/packs': 'away', '/vendor/calendar': 'away' },
 };
 const results = {};

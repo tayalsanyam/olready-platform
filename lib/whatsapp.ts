@@ -9,7 +9,7 @@ import { DomainError, audit } from './db';
 
 export type WaEvent = 'request_verified' | 'quote_received' | 'bride_message' | 'vendor_new_lead' | 'vendor_message' | 'quote_accepted'
   | 'request_received' | 'vendor_profile_live' | 'payment_received' | 'plan_started' | 'credits_low' | 'plan_usage_low'
-  | 'booking_recorded_bride' | 'booking_recorded_vendor' | 'review_received' | 'staff_alert';
+  | 'booking_recorded_bride' | 'booking_recorded_vendor' | 'review_received' | 'staff_alert' | 'match_shortlist' | 'vendor_matched';
 
 /** What each event says and the order of its template variables, for Ops setting up templates. */
 export const WA_EVENTS: Record<WaEvent, { who: 'bride' | 'vendor' | 'team'; label: string; params: string[]; sample: string }> = {
@@ -102,6 +102,18 @@ export const WA_EVENTS: Record<WaEvent, { who: 'bride' | 'vendor' | 'team'; labe
     label: 'New review',
     params: ['business', 'bride first name', 'stars', 'link'],
     sample: '{{1}}, {{2}} reviewed you on Olready: {{3}} out of 5. Read and reply: {{4}}',
+  },
+  match_shortlist: {
+    who: 'bride',
+    label: 'Shortlist from Olready',
+    params: ['first name', 'category', 'count', 'link'],
+    sample: 'Hi {{1}}, we called {{2}} vendors for you and {{3}} are free on your date. See their quotes and pick: {{4}}',
+  },
+  vendor_matched: {
+    who: 'vendor',
+    label: 'Matched with a bride',
+    params: ['business', 'bride first name', 'category', 'link'],
+    sample: '{{1}}, {{2}} chose you from the Olready shortlist for {{3}}. Her details are in your inbox: {{4}}',
   },
   staff_alert: {
     who: 'team',

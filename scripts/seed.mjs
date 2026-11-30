@@ -217,9 +217,86 @@ try {
   await sql`insert into mkt.vendor_calendar (vendor_id, day, slot, status, note, source)
     select id, ${ist(40)}::date, 'full', 'closed', 'Family function', 'vendor' from mkt.vendors where slug = ${slugs['Glow by Kirti']}`;
 
+  // ---------------------------------------------------------------- Ops departments
+  // Sales people on two trade desks, accounts and marketing, so every console has something in it.
+  const nehaS = await person('neha.sales@demo.olready.in', 'Neha Arora (sales)', 'sales');
+  const arjunS = await person('arjun.sales@demo.olready.in', 'Arjun Kapoor (sales)', 'sales');
+  const karanS = await person('karan.sales@demo.olready.in', 'Karan Bedi (sales)', 'sales');
+  await person('accounts@demo.olready.in', 'Vikram (accounts)', 'accounts');
+  await person('marketing@demo.olready.in', 'Aditi (marketing)', 'marketing');
+  const desk = async (slug, head, members, targets) => {
+    const [d] = await sql`update mkt.desks set head_profile_id = ${head}, targets = ${sql.json(targets)}
+      where category_id = (select id from mkt.categories where slug = ${slug}) returning id`;
+    for (const m of members) await sql`insert into mkt.desk_members (desk_id, profile_id) values (${d.id}, ${m}) on conflict do nothing`;
+  };
+  await desk('bridal-makeup', nehaS, [arjunS], { signups: 20, live: 15, plans_inr: 200000, calls: 500, renewals: 8 });
+  await desk('venues', karanS, [], { signups: 8, live: 6, plans_inr: 300000, calls: 300 });
+  const own = async (name, owner, days, stage) => {
+    await sql`update mkt.vendors set sales_owner_id = ${owner}, next_follow_up_at = ${days == null ? null : sql`now() + ${days} * interval '1 day'`},
+      last_contact_at = now() - interval '6 days' ${stage ? sql`, sales_stage = ${stage}` : sql``} where slug = ${slugs[name] ?? name}`;
+  };
+  await own('Glow by Kirti', nehaS, 12);
+  await own('The Bridal Room', arjunS, 3);
+  await own('Studio Noor', nehaS, -2);
+  await own('Makeup by Ishita', arjunS, 0);
+  await own('Rosewood Banquets', karanS, 5);
+  await own('Mango Orchard Farm', karanS, -1);
+  for (const [name, who, kind, outcome, body] of [
+    ['Studio Noor', nehaS, 'call', 'Interested in renewing', 'Happy with the leads. Wants Panchkula added. Call back next week about renewal.'],
+    ['Glow by Kirti', nehaS, 'visit', 'Signed commission contract', 'Met at the studio. Agreed to the Assured contract.'],
+    ['The Bridal Room', arjunS, 'whatsapp', 'Sent plan prices', 'Shared the Pro and Phoenix plans on WhatsApp.'],
+  ]) {
+    await sql`insert into mkt.vendor_activities (vendor_id, profile_id, kind, outcome, body, created_at)
+      select id, ${who}, ${kind}, ${outcome}, ${body}, now() - interval '3 days' from mkt.vendors where slug = ${slugs[name]}`;
+  }
+  // Two prospects on the makeup desk: not on Olready yet.
+  for (const [name, owner, days] of [['Mirror Mirror Studio', arjunS, 0], ['Blush by Rhea', nehaS, 1]]) {
+    const pid = await id(sql`insert into mkt.vendors (category_id, city_id, slug, business_name, phone, status, claim_status, sales_owner_id, sales_stage, next_follow_up_at)
+      values ((select id from mkt.categories where slug = 'bridal-makeup'), ${moh}, ${name.toLowerCase().replace(/[^a-z]+/g, '-') + '-demo'}, ${name},
+        '+919811000111', 'draft', 'unclaimed', ${owner}, 'prospect', now() + ${days} * interval '1 day') returning id`);
+    await sql`insert into mkt.vendor_activities (vendor_id, profile_id, kind, body) values (${pid}, ${owner}, 'stage', 'Prospect added: found on Instagram')`;
+  }
+  // Assured vendors carry a commission contract at their desk's default, plus coordination contacts.
+  await sql`insert into mkt.vendor_contracts (vendor_id, commission_pct, stages, starts_on, pays_by)
+    select v.id, case when c.slug = 'venues' then 8 else 12 end, d.commission_stages, current_date - 60, 'Bank transfer, GST invoice'
+    from mkt.vendors v join mkt.desks d on d.category_id = v.category_id join mkt.categories c on c.id = v.category_id
+    where v.assured on conflict (vendor_id) do nothing`;
+  await sql`insert into mkt.vendor_contacts (vendor_id, name, role, phone, handles, alerts)
+    select id, 'Harleen', 'Bookings coordinator', '+919815000222', 'Dates, trials, new brides', 'whatsapp' from mkt.vendors where slug = ${slugs['Glow by Kirti']}`;
+  await sql`insert into mkt.vendor_contacts (vendor_id, name, role, email, handles, alerts)
+    select id, 'Amit Verma', 'Accounts', 'accounts@glowbykirti.example', 'Receipts and commission', 'email' from mkt.vendors where slug = ${slugs['Glow by Kirti']}`;
+  // A booking on commission: the advance receipt is in, so its stage is due.
+  const [rose] = await sql`select id from mkt.vendors where slug = ${slugs['Rosewood Banquets']}`;
+  const bk = await id(sql`insert into mkt.assured_bookings (vendor_id, bride_name, event_date, booking_value_inr, commission_pct, created_by)
+    values (${rose.id}, 'Ishita Goyal', current_date + 70, 400000, 8, ${admin}) returning id`);
+  for (const [key, label, share, days, amount] of [['advance', 'Booking advance', 40, 7, 12800], ['event', 'Event done', 40, 7, 12800], ['final', 'Final payment', 20, 15, 6400]]) {
+    await sql`insert into mkt.commission_items (booking_id, stage_key, stage_label, share_pct, amount_inr, within_days) values (${bk}, ${key}, ${label}, ${share}, ${amount}, ${days})`;
+  }
+  await sql`update mkt.commission_items set status = 'due', receipt_inr = 100000, receipt_on = current_date - 12, due_on = current_date - 5
+    where booking_id = ${bk} and stage_key = 'advance'`;
+  // Verified venue requests: one the venues desk is working, one nobody opened, for offline matching.
+  const venueNeed = async (bride, name, phone, town, days, verifiedAgo, answers, stage, owner) => {
+    const lid = await id(sql`insert into mkt.leads (bride_profile_id, bride_name, phone, email, city_id, event_date, source, campaign, status, verified_at, verification_stage)
+      values (${bride}, ${name}, ${phone}, ${bride ? `${name.split(' ')[0].toLowerCase()}@demo.in` : null}, ${town}, current_date + ${days}::int, 'instagram', 'Winter brides',
+        'verified', now() - ${verifiedAgo} * interval '1 day', 3) returning id`);
+    const nid = await id(sql`insert into mkt.lead_needs (lead_id, category_id, unlock_cap, budget_inr, answers, desk_stage, owner_profile_id, next_action, next_action_at)
+      values (${lid}, (select id from mkt.categories where slug = 'venues'), 3, 500000, ${sql.json(answers)}, ${stage}, ${owner},
+        ${stage ? 'Confirm the site visit' : ''}, ${stage ? sql`now() + interval '1 day'` : null}) returning id`);
+    return nid;
+  };
+  const tanya = await person('tanya@demo.in', 'Tanya Jain', 'bride');
+  await venueNeed(null, 'Navya Singh', '+919811200001', moh, 90, 0, { guests: '300', food: 'Veg', rooms: '10', flexible: 'No', budget: '₹5 lakh' }, 'site_visit', karanS);
+  const tanyaNeed = await venueNeed(tanya, 'Tanya Jain', '+919811200002', moh, 27, 3, { guests: '120', food: 'Veg', rooms: 'None', flexible: 'A week either side', budget: '₹3 lakh' }, null, null);
+  await sql`insert into mkt.match_candidates (lead_need_id, vendor_id, call_result, quote_inr, note, created_by)
+    select ${tanyaNeed}, id, 'available', 260000, 'Free on the date; includes decor', ${admin} from mkt.vendors where slug = ${slugs['Mango Orchard Farm']}`;
+  await sql`update mkt.lead_needs set matching_at = now() - interval '1 day', matching_reason = 'Nobody opened it in two days' where id = ${tanyaNeed}`;
+  // Ad spend for this month, so the marketing console shows cost per verified bride.
+  await sql`insert into mkt.campaign_spend (month, source, campaign, amount_inr, updated_by)
+    values (date_trunc('month', now() at time zone 'Asia/Kolkata')::date, 'instagram', 'Winter brides', 60000, ${admin})`;
+
   await sql`update mkt.gateway_settings set enabled = true where gateway in ('manual', 'test')`;
   await sql`insert into mkt.audit_log (actor_profile_id, action, entity) values (${admin}, 'demo.seed', 'system')`;
-  console.log(`Demo data loaded: ${vendors.length} live vendors, 1 unclaimed draft, 1 lead to verify, 1 real wedding`);
+  console.log(`Demo data loaded: ${vendors.length} live vendors, 1 unclaimed draft, 1 lead to verify, 2 verified venue requests, 1 real wedding`);
 } finally {
   await sql.end();
 }

@@ -48,6 +48,8 @@ try {
   await sql.unsafe(await readFile(path.join(root, 'supabase', 'seed', 'reference.sql'), 'utf8'));
   // Details that fit each kind of vendor, and the price-list suggestions for each category.
   await sql.unsafe(await readFile(path.join(root, 'supabase', 'seed', 'category-specifics.sql'), 'utf8'));
+  // One sales desk per trade, with its call questions, lead stages and checks. Existing desks are left as Admin set them.
+  await sql.unsafe(await readFile(path.join(root, 'supabase', 'seed', 'desks.sql'), 'utf8'));
   console.log('Reference data loaded');
   await loadPlaces();
 } finally {

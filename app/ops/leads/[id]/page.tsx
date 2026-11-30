@@ -9,6 +9,8 @@ import { opsAddNeed, opsAdvance, opsSaveLeadDetails, opsMarkFake, opsRejectLead,
 import { FUNCTION_PRESETS, MAX_FUNCTIONS, TIMES, leadFunctions } from '@/lib/functions';
 import { opsRemoveFunctionAction, opsSaveFunctionAction } from '@/lib/actions/ops';
 import { Badge, Card, Notice, PageTitle } from '@/components/ui';
+import { leadSaveAnswers, matchStart } from '@/lib/actions/desks';
+import Link from 'next/link';
 
 export const metadata = { title: 'Verify lead' };
 type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[]>> };
@@ -288,6 +290,8 @@ export default async function VerifyLead({ params, searchParams }: P) {
             ) : null}
           </Card>
 
+          <CallSheet />
+
           {unlocks.length ? (
             <Card>
               <h2 className="font-semibold">Vendors who unlocked</h2>
@@ -362,4 +366,64 @@ export default async function VerifyLead({ params, searchParams }: P) {
       </div>
     </>
   );
+
+  /** Each trade's questions for this bride on one sheet, so one call covers every desk. */
+  async function CallSheet() {
+    const sheet = await sql<{ id: string; category: string; slug: string; questions: { key: string; label: string }[]; answers: Record<string, string>; status: string; matching_at: Date | null }[]>`
+      select n.id, c.name as category, c.slug, d.lead_questions as questions, n.answers, n.status, n.matching_at
+      from mkt.lead_needs n join mkt.categories c on c.id = n.category_id join mkt.desks d on d.category_id = n.category_id
+      where n.lead_id = ${id} and n.status <> 'removed' order by c.sort`;
+    if (!sheet.length) return null;
+    return (
+      <Card id="call-sheet">
+        <h2 className="font-semibold">Call sheet</h2>
+        <p className="hint mt-1">Ask each trade&apos;s questions on the same call. Answers go to that trade&apos;s desk with the need, so nobody calls her twice.</p>
+        <form action={leadSaveAnswers} className="mt-3 space-y-4">
+          <input type="hidden" name="lead_id" value={id} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            {sheet.map((n) => (
+              <fieldset key={n.id} className="rounded-xl border border-[var(--color-line)] p-3">
+                <legend className="px-1 text-sm font-semibold">
+                  {n.category}{' '}
+                  <Link href={`/ops/desks/${n.slug}?tab=leads&need=${n.id}#need`} className="font-normal underline">
+                    goes to the {n.category.toLowerCase()} desk
+                  </Link>
+                </legend>
+                {n.questions.length ? (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {n.questions.map((qq) => (
+                      <label key={qq.key} className="text-sm">
+                        <span className="mb-1 block text-[var(--color-muted)]">{qq.label}</span>
+                        <input name={`a_${n.id}_${qq.key}`} className="input" defaultValue={n.answers?.[qq.key] ?? ''} />
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="hint">This desk has no questions set yet.</p>
+                )}
+              </fieldset>
+            ))}
+          </div>
+          <button className="btn btn-sm">Save answers</button>
+        </form>
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--color-line)] pt-3">
+          {sheet
+            .filter((n) => ['open', 'capped'].includes(n.status))
+            .map((n) =>
+              n.matching_at ? (
+                <Link key={n.id} href={`/ops/matching/${n.id}`} className="btn btn-ghost btn-sm">
+                  {n.category}: in matching
+                </Link>
+              ) : (
+                <form key={n.id} action={matchStart}>
+                  <input type="hidden" name="need_id" value={n.id} />
+                  <input type="hidden" name="reason" value="Sent by the lead desk" />
+                  <button className="btn btn-ghost btn-sm">Match {n.category.toLowerCase()} by hand</button>
+                </form>
+              )
+            )}
+        </div>
+      </Card>
+    );
+  }
 }

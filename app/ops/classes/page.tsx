@@ -10,7 +10,7 @@ type P = { searchParams: Promise<Record<string, string | string[]>> };
 
 export default async function OpsClasses({ searchParams }: P) {
   const q = await searchParams;
-  await requireRole(['ops', 'admin', 'content'], '/ops/classes');
+  await requireRole(['ops', 'admin', 'content', 'marketing'], '/ops/classes');
   const list = await allClasses(sql);
   const now = Date.now();
   return (

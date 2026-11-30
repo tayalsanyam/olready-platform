@@ -13,12 +13,42 @@ import { opsCloseCallback } from '@/lib/actions/vendorTools';
 import { opsCloseContact } from '@/lib/actions/ops';
 import { CONTACT_TOPICS, openContacts } from '@/lib/contact';
 import { leadBookCounts, vendorBookCounts } from '@/lib/opsBooks';
+import { redirect } from 'next/navigation';
+import { visibleDesks } from '@/lib/desks';
+import { CompanyDesks, MyDay } from './MyDay';
 
 export const metadata = { title: 'Today' };
 
 export default async function OpsHome({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const q = await searchParams;
   const p = await requireStaff();
+  if (p.role === 'accounts') redirect('/ops/payments');
+  if (p.role === 'marketing') redirect('/ops/marketing');
+  if (p.role === 'sales') {
+    const desks = await visibleDesks(sql, p);
+    return (
+      <>
+        <PageTitle title={`${greeting()}, ${(p.full_name || 'there').split(' ')[0]}`} sub={fmtLongDate(new Date())} />
+        <Notice error={q.error} ok={q.ok} />
+        <MyDay profileId={p.id} />
+        <h2 className="mb-2 font-semibold">Your desks</h2>
+        {desks.length ? (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {desks.map((d) => (
+              <li key={d.id}>
+                <Link href={`/ops/desks/${d.slug}`} className="card block p-4 hover:border-[var(--color-pink)]">
+                  <b>{d.plural_name}</b>
+                  <span className="block text-sm text-[var(--color-muted)]">Head: {d.head_name ?? 'not set'}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="hint">You are not on a desk yet. Ask an admin to add you.</p>
+        )}
+      </>
+    );
+  }
   const [calls, contacts] = await Promise.all([openCallbacks(sql), openContacts(sql)]);
   const behind = (await plansBehind(sql)).length;
   const errors = await openErrorCount(sql);
@@ -126,6 +156,8 @@ export default async function OpsHome({ searchParams }: { searchParams: Promise<
           </dl>
         </div>
       </section>
+      <MyDay profileId={p.id} />
+      {p.role === 'admin' ? <CompanyDesks /> : null}
       <Notice error={q.error} ok={q.ok} />
       {contacts.length ? (
         <section className="mb-6">

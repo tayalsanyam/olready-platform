@@ -10,7 +10,7 @@ const REASON: Record<string, string> = { hard_bounce: 'Bounced', complaint: 'Mar
 
 export default async function Emails({ searchParams }: P) {
   const q = await searchParams;
-  await requireRole(['ops', 'admin']);
+  await requireRole(['ops', 'admin', 'marketing']);
   const [[c], blocked, errors, byTemplate] = await Promise.all([
     sql<{ queued: number; sent_24h: number; failing: number; suppressed: number }[]>`
       select

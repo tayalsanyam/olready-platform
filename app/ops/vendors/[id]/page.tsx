@@ -12,6 +12,9 @@ import type { Vendor } from '@/lib/vendors';
 import { opsAdjustCredits, opsInviteClaim, opsVendorStatus } from '@/lib/actions/ops';
 import { Badge, Card, Notice, PageTitle, Stat } from '@/components/ui';
 import { fmtDate, fmtDateTime, fmtDay, fmtLongDate } from '@/lib/dates';
+import { redirect } from 'next/navigation';
+import { canUseVendor } from '@/lib/desks';
+import { VendorCrm } from './Crm';
 
 export const metadata = { title: 'Vendor' };
 type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[]>> };
@@ -19,8 +22,10 @@ type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string,
 export default async function OpsVendor({ params, searchParams }: P) {
   const { id } = await params;
   const q = await searchParams;
-  const me = await requireRole(['ops', 'admin']);
+  const me = await requireRole(['ops', 'admin', 'sales', 'accounts']);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  if (me.role === 'sales' && !(await canUseVendor(sql, me, id))) redirect('/ops?error=That vendor belongs to another desk');
+  const full = me.role === 'ops' || me.role === 'admin';
   const [v] = await sql<(Vendor & { category: string; city: string; state_name: string; area: string | null; owner_email: string | null })[]>`
     select v.*, c.name as category, ci.name as city, ci.state as state_name, lo.name as area, p.email as owner_email
     from mkt.vendors v join mkt.categories c on c.id = v.category_id join mkt.cities ci on ci.id = v.city_id
@@ -52,6 +57,9 @@ export default async function OpsVendor({ params, searchParams }: P) {
         }
       />
       <Notice error={q.error} ok={q.ok} />
+      <VendorCrm v={v as never} me={me} />
+      {full ? (
+      <>
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Credits" value={(bal.planUsable ? bal.plan : 0) + bal.topup} hint={`${bal.plan} plan · ${bal.topup} top-up`} />
         <Stat label="Unlocks" value={stats.unlocks} />
@@ -74,9 +82,7 @@ export default async function OpsVendor({ params, searchParams }: P) {
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" name="verified" defaultChecked={Boolean(v.verified_at)} /> Verified (details and work checked)
               </label>
-              <label className="flex items-center gap-1.5">
-                <input type="checkbox" name="assured" defaultChecked={v.assured} /> Assured (on a plan)
-              </label>
+              <span className="text-sm text-[var(--color-muted)]">{v.assured ? 'Olready Assured: set by the commission contract above' : 'Not Assured. Add a commission contract above to make them Assured.'}</span>
             </div>
             <fieldset>
               <legend className="label">Towns served (who sees them in leads and listings)</legend>
@@ -203,6 +209,8 @@ export default async function OpsVendor({ params, searchParams }: P) {
           </form>
         </Card>
       </div>
+      </>
+      ) : null}
     </>
   );
 }

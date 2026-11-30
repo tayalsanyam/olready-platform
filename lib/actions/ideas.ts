@@ -36,7 +36,7 @@ export async function vendorTagPhoto(fd: FormData) {
 export async function opsHideIdea(fd: FormData) {
   const ref = str(fd, 'ref');
   await attempt(back(fd, `/ideas/photo/${ref}`), async () => {
-    const p = await requireRole(['content', 'ops', 'admin']);
+    const p = await requireRole(['content', 'ops', 'admin', 'marketing']);
     const hide = str(fd, 'hide') === '1';
     await setIdeaHidden(sql, ref, hide, p.id);
     return { ok: hide ? 'Hidden from the gallery' : 'Back in the gallery' };

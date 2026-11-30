@@ -12,6 +12,9 @@ const ROLE_LABEL: Record<string, string> = {
   ops: 'Ops: leads, vendors, payments, disputes',
   rm: 'Relationship manager: assigned brides only',
   content: 'Content: real weddings',
+  sales: 'Sales: only the trade desks they work on',
+  accounts: 'Accounts: payments, contracts and commission',
+  marketing: 'Marketing: sources, promotions, messages and content',
 };
 
 export default async function Staff({ searchParams }: P) {
@@ -19,7 +22,7 @@ export default async function Staff({ searchParams }: P) {
   await requireAdmin();
   const staff = await sql<{ id: string; email: string; full_name: string; role: string; role_source: string; signed_in: boolean; totp_enabled: boolean }[]>`
     select id, email, full_name, role, role_source, auth_user_id is not null as signed_in, totp_enabled
-    from mkt.profiles where role in ('admin','ops','rm','content') order by role, email`;
+    from mkt.profiles where role in ('admin','ops','rm','content','sales','accounts','marketing') order by role, email`;
   const salesAdmin = process.env.SALES_ADMIN_URL;
   const canSync = Boolean(process.env.SALES_DATABASE_URL);
   return (

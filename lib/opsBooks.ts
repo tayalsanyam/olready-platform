@@ -31,9 +31,10 @@ export type VendorBookRow = {
   last_unlock: string | null; unlocks_30: number; open_leads: number; photos: number; calendar_fresh: boolean; behind: boolean;
 };
 
-const BOOK = (db: Db) => db`
+export const BOOK = (db: Db) => db`
   select v.id, v.slug, v.business_name, c.name as category, ci.name as city, v.status, v.claim_status, v.verified_at is not null as verified, v.assured,
     v.phone, coalesce(p.email, v.email) as email, v.created_at, v.verified_at as live_at, v.category_id, v.city_id,
+    v.sales_stage, v.sales_owner_id, v.next_follow_up_at, v.last_contact_at, v.attributes, v.starting_price_inr, v.owner_profile_id, p.created_at as account_at,
     act.name as plan, act.credits as plan_credits, act.ends as plan_ends, act.days_left as plan_days_left, act.days_total as plan_days_total,
     case when act.credits is not null then greatest(0, act.credits - greatest(0, coalesce(led.plan_left, 0)))::int end as plan_used,
     last.name as last_plan, last.ended as last_plan_ended, pend.name as pending_plan,

@@ -13,7 +13,7 @@ export const ROLE_MAP: Record<SalesRole, 'admin' | 'content' | 'ops'> = {
   commercial: 'ops',
   sales: 'ops',
 };
-const STAFF = ['ops', 'rm', 'content', 'admin'];
+const STAFF = ['ops', 'rm', 'content', 'admin', 'sales', 'accounts', 'marketing'];
 
 export async function linkSalesStaff(db: Db, rows: StaffRow[], opts: { apply: boolean }): Promise<LinkResult[]> {
   const out: LinkResult[] = [];

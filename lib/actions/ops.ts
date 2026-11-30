@@ -31,7 +31,7 @@ import { removeDemoData } from '../demoData';
 import { UNITS } from '../offers';
 
 const OPS: Role[] = ['ops', 'admin'];
-const CONTENT: Role[] = ['content', 'ops', 'admin'];
+const CONTENT: Role[] = ['content', 'ops', 'admin', 'marketing'];
 const ADMIN: Role[] = ['admin'];
 
 // ---------------------------------------------------------------- leads
@@ -192,7 +192,6 @@ export async function opsVendorStatus(fd: FormData) {
       {
         status: (str(fd, 'status') || undefined) as never,
         verified: fd.get('verified') === 'on',
-        assured: fd.get('assured') === 'on',
         serviceCityIds: cities.length ? cities : undefined,
       },
       p.id
@@ -399,7 +398,7 @@ export async function opsToggleGateway(fd: FormData) {
 
 export async function opsMarkPaid(fd: FormData) {
   await attempt('/ops/payments', async () => {
-    const p = await requireRole(OPS);
+    const p = await requireRole([...OPS, 'accounts']);
     const ref = str(fd, 'reference');
     if (!ref) throw new DomainError('no_ref', 'Enter the bank reference');
     const [o] = await sql<{ gateway: string }[]>`select gateway from mkt.orders where id = ${str(fd, 'order_id')}`;
@@ -411,7 +410,7 @@ export async function opsMarkPaid(fd: FormData) {
 
 export async function opsActivateSub(fd: FormData) {
   await attempt('/ops/payments', async () => {
-    const p = await requireRole(OPS);
+    const p = await requireRole([...OPS, 'accounts']);
     await activateSubscription(sql, str(fd, 'sub_id'), str(fd, 'invoice_url'), str(fd, 'contract_url'), p.id);
     return { ok: 'Plan activated and credits granted' };
   });
