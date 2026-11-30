@@ -50,8 +50,9 @@ export async function VendorCrm({ v, me }: { v: V; me: Pick<Profile, 'id' | 'rol
               {contract.pays_by ? ` Pays by ${contract.pays_by}.` : ''}
             </p>
           ) : (
-            <p className="hint mt-1">A vendor on a commission contract shows as Olready Assured. Open the form below: the desk default is filled in, and anything can be changed before saving.</p>
+            <p className="hint mt-1">A vendor on a commission contract shows as Olready Assured. The desk default is filled in below, and anything can be changed before saving.</p>
           )}
+          {money ? (
           <details className="mt-3">
             <summary className="cursor-pointer text-sm font-semibold">{contract ? 'Change the contract' : 'Make this vendor Assured'}</summary>
             <form action={deskSaveContract} className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -91,6 +92,9 @@ export async function VendorCrm({ v, me }: { v: V; me: Pick<Profile, 'id' | 'rol
               </form>
             ) : null}
           </details>
+          ) : (
+            <p className="hint mt-3">Ops or Accounts sets and changes commission terms. Tell them what the vendor agreed.</p>
+          )}
         </Card>
 
         {contract || bookings.length ? (

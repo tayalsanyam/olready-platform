@@ -113,8 +113,8 @@ export async function deskRemoveContact(fd: FormData) {
 export async function deskSaveContract(fd: FormData) {
   const vendorId = str(fd, 'vendor_id');
   await attempt(`/ops/vendors/${vendorId}#contract`, async () => {
-    const p = await requireRole([...DESK_ROLES, 'accounts']);
-    if (p.role === 'sales') await requireDeskVendor(sql, p, vendorId);
+    // Commission terms are money: Ops, Accounts and admins set them, not sales.
+    const p = await requireRole(MONEY);
     await saveContract(sql, vendorId, p.id, {
       commission_pct: num(fd, 'commission_pct') ?? 0,
       stages_text: fd.has('cs_label_0') ? stagesFromForm(fd) : str(fd, 'stages'),
@@ -205,8 +205,9 @@ export async function deskUpdateNeed(fd: FormData) {
   const needId = str(fd, 'need_id');
   await attempt(back(fd, '/ops'), async () => {
     const p = await requireRole(DESK_ROLES);
-    await requireNeedDesk(sql, p, needId);
+    const own = await requireNeedDesk(sql, p, needId);
     const desk = await deskFrom(fd);
+    if (desk.id !== own.desk_id) throw new DomainError('not_your_desk', 'This need belongs to another desk');
     const answers: Record<string, string> = {};
     for (const q of desk.lead_questions) answers[q.key] = str(fd, `answer_${q.key}`);
     await updateNeed(sql, desk, needId, p.id, {
@@ -224,8 +225,9 @@ export async function deskNeedOutcome(fd: FormData) {
   const needId = str(fd, 'need_id');
   await attempt(back(fd, '/ops'), async () => {
     const p = await requireRole(DESK_ROLES);
-    await requireNeedDesk(sql, p, needId);
+    const own = await requireNeedDesk(sql, p, needId);
     const desk = await deskFrom(fd);
+    if (desk.id !== own.desk_id) throw new DomainError('not_your_desk', 'This need belongs to another desk');
     const outcome = str(fd, 'outcome') as 'booked' | 'lost' | 'matching' | 'reopen';
     if (!['booked', 'lost', 'matching', 'reopen'].includes(outcome)) throw new DomainError('outcome', 'Pick what happened');
     await needOutcome(sql, desk, needId, p.id, outcome, str(fd, 'vendor_id') || null);

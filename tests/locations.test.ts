@@ -41,6 +41,9 @@ describe('towns and pincodes across India', () => {
   it('finds towns by name, old name or pincode, and areas inside a town', async () => {
     const gurgaon = await searchPlaces(sql, 'Gurgaon');
     expect(gurgaon[0]).toMatchObject({ kind: 'town', city: 'Gurugram', state: 'Haryana' });
+    // The towns Olready ranks come before smaller towns with shorter names.
+    expect((await searchPlaces(sql, 'chand'))[0]).toMatchObject({ city: 'Chandigarh' });
+    expect((await searchPlaces(sql, 'mo'))[0]).toMatchObject({ city: 'Mohali' });
     const pin = await searchPlaces(sql, '160022');
     expect(pin[0]).toMatchObject({ kind: 'pincode', pincode: '160022', city: 'Chandigarh' });
     const chd = await cityId(sql, 'chandigarh');

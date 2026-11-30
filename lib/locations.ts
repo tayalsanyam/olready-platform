@@ -55,7 +55,7 @@ export async function searchPlaces(db: Db, raw: string, opts: { cityId?: number 
     select c.id, c.slug, c.name, c.state, c.launched from mkt.cities c
     where c.active and (lower(c.name) like ${pat} or lower(c.name) like ${word}
       or exists (select 1 from unnest(c.aliases) a where lower(a) like ${pat} or lower(a) like ${word}))
-    order by c.launched desc, (lower(c.name) like ${pat}) desc, length(c.name), c.name limit ${limit}`;
+    order by c.launched desc, (lower(c.name) like ${pat}) desc, least(c.sort, 1000), length(c.name), c.name limit ${limit}`;
   return rows.map((r) => ({ kind: 'town', city_id: r.id, slug: r.slug, city: r.name, state: r.state, launched: r.launched }));
 }
 

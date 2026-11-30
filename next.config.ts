@@ -1,7 +1,12 @@
 import type { NextConfig } from 'next';
+import { readdirSync } from 'node:fs';
+
+// The newest migration this build expects, so /api/health can say when the database is behind.
+const SCHEMA_LATEST = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort().at(-1) ?? '';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: { SCHEMA_LATEST },
   // The dev badge sits over phone-width buttons and screenshots; it never ships.
   devIndicators: false,
   images: { remotePatterns: [{ protocol: 'https', hostname: '**' }] },

@@ -149,7 +149,7 @@ No outside service. Every crash is stored in `mkt.error_events`, grouped by what
 - **Browser:** `components/Feel.tsx` reports uncaught errors and failed promises (three a visit at most) to `/api/errors`; `app/error.tsx` and `app/global-error.tsx` report what they catch.
 - **Private by design:** query strings are dropped, ids and tokens in addresses are masked, and emails, phone numbers, database URLs and keys are removed from messages and stacks.
 - **Alerts:** the team alert list hears the first time a fault appears, and again if one marked fixed comes back.
-- **`/api/health`** answers 200 when the site can reach its database and 503 when it cannot. Point an uptime monitor at it.
+- **`/api/health`** answers 200 when the site can reach its database and the database has every migration the deployed code expects; 503 when it cannot reach it, or with `"schema":"behind"` when `npm run db:migrate` has not been run since the last deploy. Point an uptime monitor at it.
 
 ## Deployment notes (from the first Vercel and Supabase deploy)
 
